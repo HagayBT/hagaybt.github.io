@@ -1,0 +1,9 @@
+title: DongfengBox
+description: Personal tools, including a charging calculator for the Dongfeng Box
+lang: he
+url: https://hagaybt.github.io
+baseurl: ""
+
+# Serve the README on GitHub only, not on the site
+exclude:
+  - README.md
