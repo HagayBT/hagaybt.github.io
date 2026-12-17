@@ -145,15 +145,14 @@ td.w{color:var(--warn)}
     <div><label for="cap">קיבולת שמישה (קוט"ש)</label><input type="number" id="cap" value="40" step="0.1"></div>
     <div><label for="rng">טווח ב-100% (ק"מ)</label><input type="number" id="rng" value="300"></div>
     <div><label for="pHome">בית, ₪ לקוט"ש</label><input type="number" id="pHome" value="0.6352" step="0.0001"></div>
-    <div class="full"><div style="flex:1"><label for="acp">עמדת AC</label><select id="acp"><option value="tau">אוניברסיטת ת"א (1.25, שיא 1.93)</option><option value="lahatz">לחץ כאן (1.75 + ₪1)</option><option value="custom">אחר (ידני)</option></select></div></div>
-    <div><label for="pAC">AC, ₪ לקוט"ש</label><input type="number" id="pAC" value="1.25" step="0.01"></div>
+    <div><label for="pAC">AC, ₪ לקוט"ש</label><input type="number" id="pAC" value="1.5" step="0.01"></div>
     <div><label for="feeAC">AC, דמי עסקה (₪)</label><input type="number" id="feeAC" value="0" step="0.1"></div>
-    <div><label for="pPeak">AC בשעות שיא, ₪ (ריק = אין)</label><input type="number" id="pPeak" value="1.93" step="0.01"></div>
+    <div><label for="pPeak">AC בשעות שיא, ₪ (ריק = אין)</label><input type="number" id="pPeak" value="" step="0.01"></div>
     <div><label for="pkF">שעות שיא (מ-עד)</label><div style="display:flex;gap:6px"><input type="number" id="pkF" value="17" min="0" max="24" aria-label="תחילת שיא"><input type="number" id="pkT" value="22" min="0" max="24" aria-label="סוף שיא"></div></div>
     <div><label for="pDC">DC, ₪ לקוט"ש</label><input type="number" id="pDC" value="3.1" step="0.01"></div>
     <div><label for="feeDC">DC, דמי עסקה (₪)</label><input type="number" id="feeDC" value="1" step="0.1"></div>
   </div>
-  <p class="note">בית: 224V ו-86% לפי מדידה מהמטען ומהרכב; 63.52 אג' לקוט"ש תעריף ביתי מ-1.7.2026. AC: אוניברסיטת ת"א ‏1.25 ₪ לקוט"ש, ‏1.93 ₪ בין 17:00 ל-22:00, בלי דמי עסקה; "לחץ כאן" ‏1.75 ₪ ועוד 1 ₪ (דצמבר 2026, כולל מע"מ). DC: נמדד בעמדה: עד כ-56kW, יעילות כ-85%, ‏3.10 ₪ לקוט"ש ועוד 1 ₪ (דצמבר 2026). מעל 80% ההספק יורד לכרבע לפי הערכת הרכב.</p>
+  <p class="note">כל הערכים כאן הם ברירות מחדל לדוגמה. כיילו את המתח והיעילות לפי המטען והרכב שלכם (ההסבר בתחתית הדף), ועדכנו את המחירים לפי המפעיל. תעריף הבית: 63.52 אג' לקוט"ש, תעריף ביתי כללי מ-1.7.2026. DC: ההנחה היא שמעל 80% ההספק יורד לכרבע.</p>
 </details>
 
 <details open>
@@ -220,12 +219,9 @@ const hm=d=>`${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const toLocal=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const num=(id,d)=>{const v=parseFloat($(id).value);return isFinite(v)&&v>0?v:d;};
 const store=(()=>{try{return JSON.parse(localStorage.getItem('boxcharge2')||'{}')}catch(e){return{}}})();
-if(!store.acp){delete store.pAC;delete store.fee;}
+if(store.acp){delete store.pAC;delete store.feeAC;delete store.pPeak;delete store.acp;}
 if(store.pDC==='2.2')delete store.pDC;
-['volt','eff','cap','rng','pHome','pAC','pDC','feeAC','feeDC','pPeak','pkF','pkT','acp'].forEach(k=>{if(store[k]!=null&&store[k]!=='')$(k).value=store[k]});
-const ACP={tau:{pAC:1.25,feeAC:0,pPeak:1.93,pkF:17,pkT:22},lahatz:{pAC:1.75,feeAC:1,pPeak:'',pkF:17,pkT:22}};
-$('acp').addEventListener('change',e=>{const v=ACP[e.target.value];if(v)Object.entries(v).forEach(([k,x])=>$(k).value=x);calc();});
-['pAC','feeAC','pPeak','pkF','pkT'].forEach(k=>$(k).addEventListener('input',()=>{$('acp').value='custom';}));
+['volt','eff','cap','rng','pHome','pAC','pDC','feeAC','feeDC','pPeak','pkF','pkT'].forEach(k=>{if(store[k]!=null&&store[k]!=='')$(k).value=store[k]});
 let cur=store.cur??20,tgt=store.tgt??100,mi=store.mi??2,markH=null,startAuto=true;
 
 /* wheels */
@@ -293,7 +289,7 @@ function calc(){
   $('tb').innerHTML=MODES.map((x,i)=>{const X=model(x),e=X.timeTo(tgt);return `<tr class="${i===mi?'cur':''}"><td class="${x.w?'w':''}" dir="ltr" style="text-align:right">${x.l}</td><td dir="ltr" style="text-align:right">${X.wall.toFixed(x.a?2:1)} kW</td><td>${tgt<=cur?'–':hm(new Date(+st+e*36e5))}</td><td>${tgt<=cur?'–':(m=>Math.floor(m/60)+':'+pad(m%60)+' ש\'')(Math.round(e*60))}</td><td>₪${X.cost(tgt).toFixed(2)}</td></tr>`}).join('');
   S={st,M,span,rng};
   draw();
-  try{localStorage.setItem('boxcharge2',JSON.stringify({cur,tgt,mi,volt:$('volt').value,eff:$('eff').value,cap:$('cap').value,rng:$('rng').value,pHome:$('pHome').value,pAC:$('pAC').value,pDC:$('pDC').value,feeAC:$('feeAC').value,feeDC:$('feeDC').value,pPeak:$('pPeak').value,pkF:$('pkF').value,pkT:$('pkT').value,acp:$('acp').value}))}catch(e){}
+  try{localStorage.setItem('boxcharge2',JSON.stringify({cur,tgt,mi,volt:$('volt').value,eff:$('eff').value,cap:$('cap').value,rng:$('rng').value,pHome:$('pHome').value,pAC:$('pAC').value,pDC:$('pDC').value,feeAC:$('feeAC').value,feeDC:$('feeDC').value,pPeak:$('pPeak').value,pkF:$('pkF').value,pkT:$('pkT').value}))}catch(e){}
 }
 
 /* chart: time runs right to left */
